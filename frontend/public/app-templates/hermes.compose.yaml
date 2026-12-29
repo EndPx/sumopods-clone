@@ -1,0 +1,17 @@
+name: dockbench-hermes
+services:
+  hermes:
+    image: docker.io/nousresearch/hermes-agent:v1.1.1@sha256:0f6a4bb65f7dafe51fdcb42428fb58bdb6d529de59299f2ebf24cb6ec03e11c1
+    platform: linux/amd64
+    stdin_open: true
+    tty: true
+    volumes:
+      - workspace:/opt/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 1
+    pids_limit: 128
+volumes:
+  workspace:

@@ -1,0 +1,30 @@
+name: dockbench-n8n-ffmpeg
+services:
+  n8n:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM mwader/static-ffmpeg:8.0@sha256:415a41fa3167b890b9703d20bd0f00bf1e9dab8a4b6c27fef1445b2bf5f1ab4a AS media
+        FROM docker.n8n.io/n8nio/n8n:3.7.6@sha256:159f0a34add1ebc16dfc788997f2c2d7efafc505527ce735564245520df7d7b4
+        COPY --from=media /ffmpeg /ffprobe /usr/local/bin/
+    init: true
+    ports:
+      - "127.0.0.1:5679:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_EDITOR_BASE_URL: http://localhost:5679/
+      WEBHOOK_URL: http://localhost:5679/
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: Asia/Jakarta
+      TZ: Asia/Jakarta
+    volumes:
+      - workspace:/home/node/.n8n
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1
+    pids_limit: 128
+volumes:
+  workspace:

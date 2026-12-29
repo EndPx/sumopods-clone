@@ -1,0 +1,11 @@
+/.env
+/backend/*.exe
+/.dockbench-review/
+
+/scripts/qa-image/qa-app
+/scripts/qa-image/dockbench-probe
+
+/.dockbench-ai-qa/
+/firebase-debug.log
+/frontend/node_modules/
+/frontend/dist/

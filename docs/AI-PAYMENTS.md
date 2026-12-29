@@ -1,0 +1,40 @@
+# Top-up AI SumoPod Clone
+
+## Item 98 — Managed Payment Sandbox
+
+Pemilik mengganti scope uang sungguhan dengan Managed Payment Sandbox resmi dan menyiapkan proyek **SumoPod Clone QA**. Tombol Top up di AI dan Chat membuka checkout Sandbox resmi. Billing tetap memiliki alur sandbox internal yang terpisah. Paket QA menetapkan invoice simulasi **Rp50.000 IDR** dan **USD 3,00** kredit AI sandbox. Angka ini adalah paket tetap untuk QA. Provider mendokumentasikan tarif QRIS 0,7% + Rp300. Periksa ringkasan checkout sandbox dan pengaturan biaya proyek, terutama opsi membebankan biaya pada pembeli. [Create Managed Payment](https://docs.sumopod.com/guides/managed-payment/create-managed-payment), [pengaturan biaya](https://docs.sumopod.com/guides/managed-payment/configure-payment-settings)
+
+Callback khusus clone adalah `POST https://sumopod-clone.endpx.workers.dev/api/webhooks/sumopod-sandbox`. Masukkan `SUMOPOD_SANDBOX_API_KEY` dan `SUMOPOD_SANDBOX_WEBHOOK_TOKEN` melalui penyimpanan rahasia backend. Isi `SUMOPOD_SANDBOX_PROJECT` dengan nama stabil proyek khusus clone. Pasang URL hanya pada proyek tersebut, lalu pasang token yang diberikan oleh dashboard. Jika Save & Test terjadi sebelum token dipasang, kirim ulang dari tab Webhooks setelah konfigurasi aktif. Event `payment.test` yang autentik mengembalikan HTTP 204 dan tidak mengubah saldo. [Panduan integrasi webhook](https://docs.sumopod.com/guides/managed-payment/integrate-managed-payment)
+
+Server mengirim harga IDR ke API sandbox, memvalidasi URL checkout dan menyimpan ID pembayaran dari respons sebelum mengembalikan link ke browser. Webhook memakai autentikasi `X-Webhook-Token` yang didokumentasikan SumoPod. Kontrak publik hanya menyediakan API pembuatan pembayaran. Karena contoh event tidak mengirim mata uang, binding ID pembayaran dan order yang dibuat dengan IDR menegakkan mata uangnya. Mata uang yang disertakan harus cocok. Event `payment.completed` berstatus `completed` dengan identitas dan nominal cocok menulis receipt dan kredit atomik. Redirect browser hanya memuat status milik pengguna dan membaca ulang saldo dari backend. [Managed Payment API](https://docs.sumopod.com/api/managed-payment)
+
+Tes fixture pada PostgreSQL mencakup secret hilang, provider gagal, URL checkout luar allowlist, token salah, `payment.test`, pending, gagal, expired, ketidakcocokan nominal/mata uang/identitas, dan pengulangan callback. Fixture terisolasi menghasilkan satu receipt dan satu kredit. Bukti checkout resmi harus berasal dari proyek sandbox tersebut. Jika UI provider hanya menyediakan Save & Test dan tidak menyediakan simulasi penyelesaian yang didukung, catat keterbatasan tersebut tanpa mengirim dana atau memasukkan kredit secara manual.
+
+Rollback sandbox dimulai dengan menonaktifkan pembuatan checkout baru lewat penghapusan konfigurasi API key, dengan token webhook dan identitas proyek tetap tersedia untuk order terbuka. Setelah rekonsiliasi, pulihkan versi Worker dan kandidat origin clone sebelumnya. Pertahankan migrasi aditif 014–015, receipt, saldo, dan ledger yang sudah dibukukan.
+
+## Audit sebelum perubahan scope
+
+Audit 27 Desember 2026 WIB. Host kanonis `sumopod-clone.endpx.workers.dev` merespons HTTP 200. Catatan cutover clone mengidentifikasi Worker dan origin clone. Pemeriksaan ini mencakup source, konfigurasi yang dilacak, catatan deployment, dan respons publik. Status merchant atau daftar binding produksi aktif belum dikonfirmasi dari dashboard pemilik.
+
+Di clone, tombol Top up di AI dan Billing memakai `/api/topups` dan konfirmasi sandbox pilot. Nominal lama USD 0,10, 0,25, dan 0,50. Keduanya menampilkan saldo pengguna yang sama, yang juga dipakai saat model AI mendebit token. SumoPod resmi memiliki AI Balance USD terpisah dan mengisinya dari Sumopod Credit. Clone memakai saldo dan ledger yang sudah ada. [Panduan Top Up AI Balance](https://docs.sumopod.com/guides/ai/top-up-ai-balance)
+
+Pengumuman seleksi menerima managed payment sandbox SumoPod sebagai salah satu opsi. Deadline dan izin memakai merchant sponsor untuk clone belum terverifikasi. [Pengumuman seleksi](https://id.linkedin.com/posts/ariaseta_sumopod-container-and-application-management-activity-7536334221087440896-pnbP)
+
+## Kandidat merchant Indonesia
+
+- **Midtrans Snap** menyediakan redirect hosted checkout dan kredensial sandbox terpisah. Pembayaran diproses dalam IDR. Publikasi mencantumkan minimum QRIS Rp1 dan kartu Rp10.000. Tarif publik QRIS 0,7% dengan kemungkinan tarif kategori berbeda, serta VA Rp4.000 per transaksi. [Panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide), [mata uang](https://docs.midtrans.com/docs/can-i-receive-payments-using-other-currency-than-idr), [batas transaksi](https://docs.midtrans.com/docs/berapa-jumlah-transaksi-minimal-dan-maksimal-yang-dapat-diterima-oleh-midtrans), [tarif](https://midtrans.com/pricing)
+- **Xendit Payment Link** menyediakan hosted checkout dan test mode. Dokumentasi kanal QRIS menyebut IDR, minimum Rp1, dan dukungan Payment Link. Publikasi tarif menampilkan 0,7% untuk QRIS dengan rincian pemrosesan dan kondisi yang bergantung pada skema. Dashboard menentukan channel live yang tersedia. [Payment Link](https://id.xendit.co/products/payment-links/), [QRIS](https://docs.xendit.co/docs/qris), [tarif](https://www.xendit.co/id/biaya), [aktivasi channel](https://docs.xendit.co/docs/payments-integration-setup)
+
+Angka publik belum menetapkan nilai checkout terkecil untuk merchant clone. Pemilik perlu mengonfirmasi satu merchant yang mengizinkan top-up kredit AI di domain clone, menunjukkan satu channel aktif serta minimum, tarif, dan biaya pembeli yang berlaku, lalu memasang akses API terbatas sesuai provider melalui penyimpanan rahasia deployment. Paket pertama perlu menetapkan nominal IDR dan kredit USD yang akan ditampilkan server, termasuk pembulatan.
+
+## Bukti dan batas staging
+
+Staging lokal memakai database PostgreSQL sekali pakai. Order menyimpan referensi, pengguna, provider, merchant, lingkungan, nominal minor, mata uang, dan kredit sen USD. Satu transaksi mengunci order, mencocokkan hasil verifikasi, mencatat receipt dan ledger, lalu menambah saldo. Unique constraint menolak penggunaan ulang receipt untuk order kedua. Riwayat membedakan top-up sandbox lama, settlement sandbox, dan settlement live.
+
+Fixture memulai saldo USD 0,40 plus 123 subcredit. Pending, failed, callback dengan nominal atau identitas berbeda, dan account lain tidak menyebabkan kredit. Delapan callback bersamaan dan pengulangan berhasil menaikkan saldo menjadi USD 0,52 plus 123 subcredit dengan satu entri. Receipt yang dipakai ulang gagal. Receipt baru pada order kedua berhasil setelah percobaan gagal, dengan saldo USD 0,64 plus 123 subcredit. Entri sandbox lama tetap tercatat. Tes ini memanggil batas settlement internal dengan data fixture. Hosted checkout, callback autentik provider, UI order status, dan aktivasi live masih menunggu merchant.
+
+## Aktivasi dan rollback
+
+Setelah merchant dipilih, sambungkan adapter yang mengautentikasi callback dan membaca ulang pembayaran dengan kredensial merchant. Kunci mode dan merchant ke konfigurasi server, pisahkan checkout sandbox dan live, gunakan referensi order sebagai kunci retry pembuatan checkout, dan sajikan status berdasarkan sesi pemilik order. Uji webhook melalui ingress clone sebelum aktivasi. Saat cutover, batasi pembuatan order live ke sesi pemilik tanpa memperluas akses pilot. Simpan bukti order, status provider, jumlah entri ledger, receipt yang aman dibagikan, dan saldo AI sebelum serta sesudah reload.
+
+Kandidat lokal belum dideploy. Setelah aktivasi di masa depan, mulai rollback dengan menutup pembuatan order baru sambil mempertahankan rekonsiliasi order terbuka. Backend lama dapat dipulihkan setelah order terbuka direkonsiliasi. Pertahankan tabel order, receipt, saldo, dan ledger yang telah dibukukan. Migrasi 014 menambahkan tabel dan memperluas jenis ledger. Penambahan constraint ledger mengambil lock tabel, sehingga perlu dipantau saat menerapkan migrasi.

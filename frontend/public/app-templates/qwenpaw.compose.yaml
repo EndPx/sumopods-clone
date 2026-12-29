@@ -1,0 +1,16 @@
+name: dockbench-qwenpaw
+services:
+  qwenpaw:
+    image: docker.io/agentscope/qwenpaw:v2.3.1@sha256:64e2281a2eaf7321c70e44e02c68c039f2ba9e97957c52432a2f5505742cd643
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - workspace:/app/working
+      - secrets:/app/working.secret
+      - backups:/app/working.backups
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  workspace:
+  secrets:
+  backups:
